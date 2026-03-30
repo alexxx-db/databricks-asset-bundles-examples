@@ -1,0 +1,141 @@
+{
+  "datasets": [
+    {
+      "displayName": "Anomaly Realtime",
+      "name": "ds_anomaly_realtime",
+      "query": "SELECT\n  tower_id,\n  network_segment,\n  anomaly_score,\n  is_anomaly,\n  scored_at,\n  model_version\nFROM `echostar`.`network_ops`.`anomaly_scores_inference`\nWHERE scored_at >= current_timestamp() - INTERVAL 1 HOUR\nORDER BY scored_at DESC\nLIMIT 100"
+    },
+    {
+      "displayName": "Anomaly Trend (7d)",
+      "name": "ds_anomaly_trend",
+      "query": "SELECT\n  date_trunc('HOUR', scored_at) AS window_hour,\n  network_segment,\n  ROUND(AVG(anomaly_score), 4) AS avg_anomaly_score,\n  COUNT(*) AS scored_count\nFROM `echostar`.`network_ops`.`anomaly_scores_inference`\nWHERE scored_at >= current_timestamp() - INTERVAL 7 DAYS\nGROUP BY 1, 2\nORDER BY 1"
+    },
+    {
+      "displayName": "Demand Forecast (24h)",
+      "name": "ds_demand_forecast",
+      "query": "SELECT\n  network_segment,\n  forecast_horizon_ts,\n  forecasted_demand_mbps,\n  capacity_mbps,\n  headroom_pct\nFROM `echostar`.`network_ops`.`demand_forecast`\nWHERE forecast_horizon_ts BETWEEN current_timestamp()\n  AND current_timestamp() + INTERVAL 24 HOURS\nORDER BY forecast_horizon_ts"
+    },
+    {
+      "displayName": "KPI Heatmap",
+      "name": "ds_kpi_heatmap",
+      "query": "SELECT\n  tower_id,\n  kpi_name,\n  ROUND(AVG(kpi_value), 2) AS avg_kpi_value\nFROM `echostar`.`network_ops`.`silver_telemetry`\nWHERE event_ts_parsed >= current_timestamp() - INTERVAL 1 HOUR\nGROUP BY tower_id, kpi_name\nORDER BY tower_id, kpi_name"
+    },
+    {
+      "displayName": "SLA Summary",
+      "name": "ds_sla_summary",
+      "query": "SELECT\n  sla_class,\n  COUNT(*) AS event_count\nFROM `echostar`.`network_ops`.`silver_telemetry`\nWHERE event_ts_parsed >= current_timestamp() - INTERVAL 1 HOUR\nGROUP BY sla_class"
+    }
+  ],
+  "pages": [
+    {
+      "displayName": "Network Operations Intelligence",
+      "layout": [
+        {
+          "position": {"height": 2, "width": 3, "x": 0, "y": 0},
+          "widget": {
+            "name": "kpi_active_anomalies",
+            "queries": [{"name": "main_query", "query": {"datasetName": "ds_anomaly_realtime", "disaggregated": false, "fields": [{"expression": "COUNT_IF(`is_anomaly` = true)", "name": "active_anomalies"}]}}],
+            "spec": {
+              "encodings": {"value": {"displayName": "Active Anomalies (Last 15 min)", "fieldName": "active_anomalies"}},
+              "frame": {"showTitle": true, "title": "Active Anomalies (Last 15 min)"},
+              "version": 3, "widgetType": "counter"
+            }
+          }
+        },
+        {
+          "position": {"height": 2, "width": 3, "x": 3, "y": 0},
+          "widget": {
+            "name": "kpi_max_score",
+            "queries": [{"name": "main_query", "query": {"datasetName": "ds_anomaly_realtime", "disaggregated": false, "fields": [{"expression": "ROUND(MAX(`anomaly_score`), 3)", "name": "max_score"}]}}],
+            "spec": {
+              "encodings": {"value": {"displayName": "Max Anomaly Score", "fieldName": "max_score"}},
+              "frame": {"showTitle": true, "title": "Max Anomaly Score"},
+              "version": 3, "widgetType": "counter"
+            }
+          }
+        },
+        {
+          "position": {"height": 2, "width": 3, "x": 6, "y": 0},
+          "widget": {
+            "name": "kpi_low_headroom",
+            "queries": [{"name": "main_query", "query": {"datasetName": "ds_demand_forecast", "disaggregated": false, "fields": [{"expression": "COUNT_IF(`headroom_pct` < 15)", "name": "segments_below"}]}}],
+            "spec": {
+              "encodings": {"value": {"displayName": "Segments Below Headroom", "fieldName": "segments_below"}},
+              "frame": {"showTitle": true, "title": "Segments Below Headroom"},
+              "version": 3, "widgetType": "counter"
+            }
+          }
+        },
+        {
+          "position": {"height": 2, "width": 3, "x": 9, "y": 0},
+          "widget": {
+            "name": "kpi_sla_critical",
+            "queries": [{"name": "main_query", "query": {"datasetName": "ds_sla_summary", "disaggregated": false, "fields": [{"expression": "SUM(CASE WHEN `sla_class` = 'CRITICAL' THEN `event_count` ELSE 0 END)", "name": "critical_events"}]}}],
+            "spec": {
+              "encodings": {"value": {"displayName": "SLA Critical Events (1h)", "fieldName": "critical_events"}},
+              "frame": {"showTitle": true, "title": "SLA Critical Events (Last 1h)"},
+              "version": 3, "widgetType": "counter"
+            }
+          }
+        },
+        {
+          "position": {"height": 4, "width": 8, "x": 0, "y": 2},
+          "widget": {
+            "name": "chart_anomaly_trend",
+            "queries": [{"name": "main_query", "query": {"datasetName": "ds_anomaly_trend", "disaggregated": false, "fields": [{"expression": "`window_hour`", "name": "window_hour"}, {"expression": "`avg_anomaly_score`", "name": "avg_anomaly_score"}, {"expression": "`network_segment`", "name": "network_segment"}]}}],
+            "spec": {
+              "encodings": {
+                "color": {"displayName": "Segment", "fieldName": "network_segment", "scale": {"type": "categorical"}},
+                "x": {"axis": {"title": "Time"}, "displayName": "Time", "fieldName": "window_hour", "scale": {"type": "temporal"}},
+                "y": {"axis": {"title": "Avg Anomaly Score"}, "displayName": "Avg Score", "fieldName": "avg_anomaly_score", "scale": {"type": "quantitative"}}
+              },
+              "frame": {"showTitle": true, "title": "Anomaly Score Trend — 7 Days by Segment"},
+              "mark": {"colors": ["#077A9D", "#FF3621", "#00A972", "#FFAB00", "#919191"]},
+              "version": 3, "widgetType": "line"
+            }
+          }
+        },
+        {
+          "position": {"height": 4, "width": 4, "x": 8, "y": 2},
+          "widget": {
+            "name": "table_anomaly_alerts",
+            "queries": [{"name": "main_query", "query": {"datasetName": "ds_anomaly_realtime", "disaggregated": true, "fields": [{"expression": "`tower_id`", "name": "tower_id"}, {"expression": "`network_segment`", "name": "network_segment"}, {"expression": "`anomaly_score`", "name": "anomaly_score"}, {"expression": "`scored_at`", "name": "scored_at"}]}}],
+            "spec": {
+              "encodings": {"columns": [{"displayName": "Tower", "fieldName": "tower_id", "type": "string"}, {"displayName": "Segment", "fieldName": "network_segment", "type": "string"}, {"displayName": "Score", "fieldName": "anomaly_score", "type": "number"}, {"displayName": "Scored At", "fieldName": "scored_at", "type": "datetime"}]},
+              "frame": {"showTitle": true, "title": "Current Anomaly Alerts"},
+              "version": 3, "widgetType": "table"
+            }
+          }
+        },
+        {
+          "position": {"height": 4, "width": 7, "x": 0, "y": 6},
+          "widget": {
+            "name": "chart_demand_forecast",
+            "queries": [{"name": "main_query", "query": {"datasetName": "ds_demand_forecast", "disaggregated": false, "fields": [{"expression": "`forecast_horizon_ts`", "name": "forecast_horizon_ts"}, {"expression": "`forecasted_demand_mbps`", "name": "forecasted_demand_mbps"}, {"expression": "`capacity_mbps`", "name": "capacity_mbps"}, {"expression": "`network_segment`", "name": "network_segment"}]}}],
+            "spec": {
+              "encodings": {
+                "color": {"displayName": "Metric", "fieldName": "network_segment", "scale": {"type": "categorical"}},
+                "x": {"axis": {"title": "Forecast Time"}, "displayName": "Time", "fieldName": "forecast_horizon_ts", "scale": {"type": "temporal"}},
+                "y": {"axis": {"title": "Mbps"}, "displayName": "Demand (Mbps)", "fieldName": "forecasted_demand_mbps", "scale": {"type": "quantitative"}}
+              },
+              "frame": {"showTitle": true, "title": "Demand Forecast vs Capacity — Next 24h"},
+              "version": 3, "widgetType": "area"
+            }
+          }
+        },
+        {
+          "position": {"height": 4, "width": 5, "x": 7, "y": 6},
+          "widget": {
+            "name": "table_kpi_heatmap",
+            "queries": [{"name": "main_query", "query": {"datasetName": "ds_kpi_heatmap", "disaggregated": true, "fields": [{"expression": "`tower_id`", "name": "tower_id"}, {"expression": "`kpi_name`", "name": "kpi_name"}, {"expression": "`avg_kpi_value`", "name": "avg_kpi_value"}]}}],
+            "spec": {
+              "encodings": {"columns": [{"displayName": "Tower", "fieldName": "tower_id", "type": "string"}, {"displayName": "KPI", "fieldName": "kpi_name", "type": "string"}, {"displayName": "Avg Value", "fieldName": "avg_kpi_value", "type": "number"}]},
+              "frame": {"showTitle": true, "title": "KPI Health by Tower"},
+              "version": 3, "widgetType": "table"
+            }
+          }
+        }
+      ]
+    }
+  ]
+}
