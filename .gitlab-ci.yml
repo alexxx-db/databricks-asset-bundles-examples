@@ -1,0 +1,114 @@
+variables:
+  UV_PYTHON_DOWNLOADS: "never"
+  DATABRICKS_CLI_VERSION: "0.263.0"
+
+stages:
+  - lint
+  - validate
+  - test
+  - deploy
+
+# ── Lint: YAML ──────────────────────────────────────────────────────────────
+
+yamllint:
+  stage: lint
+  image: python:3.11-slim
+  script:
+    - pip install yamllint --quiet
+    - yamllint -c .yamllint.yml .
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+    - if: '$CI_COMMIT_BRANCH == "main"'
+
+# ── Validate: DABs bundle schema ────────────────────────────────────────────
+#
+# Runs `databricks bundle validate` for every bundle in the repo.
+# Uses a dummy host and token — no workspace credentials are required.
+# This catches YAML structural errors, undefined variable references,
+# and unsupported resource field names before they reach dev.
+
+bundle-validate:
+  stage: validate
+  image: python:3.11-slim
+  cache:
+    key: "databricks-cli-v${DATABRICKS_CLI_VERSION}"
+    paths:
+      - .cli-cache/
+  before_script:
+    - |
+      # Install Databricks CLI if not cached
+      if [ ! -f ".cli-cache/databricks" ]; then
+        mkdir -p .cli-cache
+        curl -fsSL https://raw.githubusercontent.com/databricks/setup-cli/main/install.sh | sh
+        cp "$(which databricks)" .cli-cache/databricks
+      fi
+      export PATH="$PWD/.cli-cache:$PATH"
+      databricks --version
+  script:
+    - |
+      python3 - <<'PYEOF'
+      import os
+      import subprocess
+      import sys
+
+      import yaml
+
+      EXCLUDE_DIRS = {".venv", "node_modules", "__pycache__"}
+      EXCLUDE_PARENTS = {"dist", "build", ".bundle"}
+
+      errors = []
+
+      for root, dirs, files in os.walk("."):
+          # Prune excluded directories
+          dirs[:] = [
+              d for d in dirs
+              if d not in EXCLUDE_DIRS
+              and not any(part in EXCLUDE_PARENTS for part in root.split(os.sep))
+          ]
+
+          if "databricks.yml" not in files:
+              continue
+
+          # Verify the file has a bundle.name field
+          yml_path = os.path.join(root, "databricks.yml")
+          try:
+              with open(yml_path) as f:
+                  data = yaml.safe_load(f)
+              if not isinstance(data, dict) or "bundle" not in data:
+                  continue
+              if not isinstance(data["bundle"], dict) or "name" not in data["bundle"]:
+                  continue
+          except Exception:
+              continue
+
+          bundle_dir = root
+          print(f"\n{'=' * 60}")
+          print(f"Validating: {bundle_dir}")
+          print(f"{'=' * 60}")
+
+          result = subprocess.run(
+              ["databricks", "bundle", "validate", "--host", "https://placeholder.databricks.com"],
+              cwd=bundle_dir,
+              capture_output=True,
+              text=True,
+              env={
+                  **os.environ,
+                  "DATABRICKS_TOKEN": "dapi-dummy-token-for-syntax-validation",
+              },
+          )
+          print(result.stdout)
+          if result.returncode != 0:
+              print(result.stderr, file=sys.stderr)
+              errors.append(bundle_dir)
+
+      if errors:
+          print(f"\n\nFAILED bundles: {errors}", file=sys.stderr)
+          sys.exit(1)
+
+      print("\nAll bundles validated successfully.")
+      PYEOF
+  variables:
+    DATABRICKS_TOKEN: "dapi-dummy-token-for-syntax-validation"
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+    - if: '$CI_COMMIT_BRANCH == "main"'

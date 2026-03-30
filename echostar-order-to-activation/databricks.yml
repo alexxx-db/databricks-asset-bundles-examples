@@ -1,0 +1,75 @@
+# databricks.yml — EchoStar Order-to-Activation Bundle
+#
+# Service-delivery lifecycle for subscriber orders:
+#   Order Entry → Validation → Provisioning → Assurance → SLA Reporting
+#
+# Maps to the Databricks Communications outcome map's service-delivery use cases.
+# Demonstrates: Lakeflow Declarative Pipelines, multi-task job orchestration,
+# conditional branching via task values, alerting, and AI/BI dashboards.
+#
+# DABs known limitations:
+#   - presets.name_prefix NOT applied to Apps resources (GitHub #3131)
+#   - tags on Apps resources are silently dropped
+#   - Genie API slug is `genie`, not `genie-spaces`
+#   - UV_PYTHON_DOWNLOADS=never for air-gapped runners
+
+bundle:
+  name: echostar-order-to-activation
+  uuid: a7e3f1b4-9c28-4d5e-8a1f-6b2d3e4c5a90
+
+python:
+  venv_path: .venv
+  resources:
+    - "resources:load_resources"
+
+include:
+  - resources/*.yml
+  - resources/**/*.yml
+
+sync:
+  exclude:
+    - "tests/"
+    - "*.pyc"
+    - "__pycache__/"
+
+variables:
+  catalog:
+    description: Unity Catalog catalog name
+    default: "echostar"
+  schema:
+    description: UC schema for service-delivery tables
+    default: "service_delivery"
+  warehouse_id:
+    description: SQL warehouse ID (must be set per target)
+  s3_orders_path:
+    description: S3 URI where raw order JSON events land
+    default: "s3://echostar-data-dev/orders/raw/"
+  sla_target_hours:
+    description: Provisioning SLA window in hours
+    default: "24"
+  notification_email:
+    description: Alert recipient email
+    default: "ops-alerts@echostar.com"
+
+targets:
+  dev:
+    mode: development
+    default: true
+    workspace:
+      host: https://echostar.cloud.databricks.com
+    variables:
+      schema: ${workspace.current_user.short_name}
+      s3_orders_path: "s3://echostar-data-dev/orders/raw/"
+
+  prod:
+    mode: production
+    workspace:
+      host: https://echostar.cloud.databricks.com
+      root_path: /Workspace/Users/service-delivery-svc@echostar.com/.bundle/${bundle.name}/${bundle.target}
+    run_as:
+      service_principal_name: service-delivery-svc
+    variables:
+      s3_orders_path: "s3://echostar-data-prod/orders/raw/"
+    permissions:
+      - group_name: data-platform
+        level: CAN_MANAGE

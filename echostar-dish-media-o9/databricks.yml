@@ -1,0 +1,48 @@
+# databricks.yml — EchoStar DISH Media O9 Agentic AI Bundle
+#
+# Implements Genie Space integration patterns for the DISH Media O9
+# ad proposal automation workflow:
+#   1. UC Function Tool — registers Genie as a callable UC Python function
+#   2. Stateful Agent   — per-user conversation tracking via Delta state table
+#
+# Genie Spaces are NOT a native DAB resource type (as of CLI 0.263+).
+# All Genie operations use notebook tasks calling the Genie Management API.
+
+bundle:
+  name: echostar-dish-media-o9
+
+include:
+  - resources/*.yml
+
+variables:
+  uc_catalog:
+    default: "echostar_catalog"
+  uc_schema:
+    default: "dish_media"
+  space_id:
+    description: Genie space ID for the DISH Media space
+    default: ""
+  warehouse_id:
+    description: SQL warehouse ID
+    default: ""
+  secret_scope:
+    default: "genie"
+  secret_key:
+    default: "api_token"
+
+targets:
+  dev:
+    default: true
+    mode: development
+    workspace:
+      host: https://echostar.cloud.databricks.com
+    variables:
+      uc_catalog: "echostar_catalog_dev"
+
+  prod:
+    workspace:
+      host: https://echostar.cloud.databricks.com
+    run_as:
+      service_principal_name: genie-deploy-svc
+    variables:
+      uc_catalog: "echostar_catalog"

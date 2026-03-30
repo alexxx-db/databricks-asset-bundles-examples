@@ -1,0 +1,356 @@
+{
+  "datasets": [
+    {
+      "displayName": "SLA Metrics Today",
+      "name": "sla_metrics_today",
+      "query": "SELECT\n  COALESCE(SUM(order_count), 0) AS total_orders,\n  COALESCE(SUM(sla_met_count), 0) AS sla_met,\n  COALESCE(SUM(sla_breached_count), 0) AS sla_breached,\n  ROUND(100.0 * SUM(sla_breached_count) / NULLIF(SUM(order_count), 0), 2) AS sla_breach_rate_pct\nFROM\n  `echostar`.`service_delivery`.`gold_sla_metrics`\nWHERE\n  metric_date = current_date()"
+    },
+    {
+      "displayName": "Orders by Status (7 days)",
+      "name": "orders_by_status_7d",
+      "query": "SELECT\n  metric_date,\n  order_status,\n  SUM(order_count) AS order_count\nFROM\n  `echostar`.`service_delivery`.`gold_sla_metrics`\nWHERE\n  metric_date >= current_date() - INTERVAL 7 DAYS\nGROUP BY\n  metric_date, order_status\nORDER BY\n  metric_date"
+    },
+    {
+      "displayName": "Avg Activation Time (30 days)",
+      "name": "avg_activation_30d",
+      "query": "SELECT\n  metric_date,\n  ROUND(AVG(avg_activation_minutes), 1) AS avg_activation_minutes\nFROM\n  `echostar`.`service_delivery`.`gold_sla_metrics`\nWHERE\n  metric_date >= current_date() - INTERVAL 30 DAYS\n  AND avg_activation_minutes IS NOT NULL\nGROUP BY\n  metric_date\nORDER BY\n  metric_date"
+    },
+    {
+      "displayName": "Today's SLA Breaches",
+      "name": "todays_breaches",
+      "query": "SELECT\n  q.order_id,\n  s.customer_id,\n  s.order_timestamp,\n  q.sla_deadline_ts,\n  q.activation_ts,\n  q.sla_status\nFROM\n  `echostar`.`service_delivery`.`provisioning_queue` q\n  JOIN `echostar`.`service_delivery`.`silver_orders` s\n    ON q.order_id = s.order_id\nWHERE\n  q.sla_status = 'SLA_BREACHED'\n  AND s.processing_date = current_date()\nORDER BY\n  q.activation_ts DESC"
+    }
+  ],
+  "pages": [
+    {
+      "displayName": "Order-to-Activation SLA",
+      "layout": [
+        {
+          "position": {
+            "height": 1,
+            "width": 6,
+            "x": 0,
+            "y": 0
+          },
+          "widget": {
+            "name": "header_title",
+            "textbox_spec": "# Order-to-Activation SLA Dashboard"
+          }
+        },
+        {
+          "position": {
+            "height": 2,
+            "width": 3,
+            "x": 0,
+            "y": 1
+          },
+          "widget": {
+            "name": "kpi_total_orders",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "sla_metrics_today",
+                  "disaggregated": false,
+                  "fields": [
+                    {
+                      "expression": "`total_orders`",
+                      "name": "total_orders"
+                    }
+                  ]
+                }
+              }
+            ],
+            "spec": {
+              "encodings": {
+                "value": {
+                  "displayName": "Total Orders Today",
+                  "fieldName": "total_orders"
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Total Orders Today"
+              },
+              "version": 3,
+              "widgetType": "counter"
+            }
+          }
+        },
+        {
+          "position": {
+            "height": 2,
+            "width": 3,
+            "x": 3,
+            "y": 1
+          },
+          "widget": {
+            "name": "kpi_breach_rate",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "sla_metrics_today",
+                  "disaggregated": false,
+                  "fields": [
+                    {
+                      "expression": "`sla_breach_rate_pct`",
+                      "name": "sla_breach_rate_pct"
+                    }
+                  ]
+                }
+              }
+            ],
+            "spec": {
+              "encodings": {
+                "value": {
+                  "displayName": "SLA Breach Rate %",
+                  "fieldName": "sla_breach_rate_pct"
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "SLA Breach Rate %"
+              },
+              "version": 3,
+              "widgetType": "counter"
+            }
+          }
+        },
+        {
+          "position": {
+            "height": 4,
+            "width": 6,
+            "x": 0,
+            "y": 3
+          },
+          "widget": {
+            "name": "bar_orders_by_status",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "orders_by_status_7d",
+                  "disaggregated": false,
+                  "fields": [
+                    {
+                      "expression": "`metric_date`",
+                      "name": "metric_date"
+                    },
+                    {
+                      "expression": "`order_status`",
+                      "name": "order_status"
+                    },
+                    {
+                      "expression": "`order_count`",
+                      "name": "order_count"
+                    }
+                  ]
+                }
+              }
+            ],
+            "spec": {
+              "encodings": {
+                "color": {
+                  "displayName": "Order Status",
+                  "fieldName": "order_status",
+                  "scale": {
+                    "type": "categorical"
+                  }
+                },
+                "x": {
+                  "axis": {
+                    "title": "Date"
+                  },
+                  "displayName": "Date",
+                  "fieldName": "metric_date",
+                  "scale": {
+                    "type": "temporal"
+                  }
+                },
+                "y": {
+                  "axis": {
+                    "title": "Order Count"
+                  },
+                  "displayName": "Order Count",
+                  "fieldName": "order_count",
+                  "scale": {
+                    "type": "quantitative"
+                  }
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Orders by Status (Last 7 Days)"
+              },
+              "mark": {
+                "colors": [
+                  "#077A9D",
+                  "#00A972",
+                  "#FFAB00",
+                  "#FF3621",
+                  "#919191"
+                ]
+              },
+              "version": 3,
+              "widgetType": "bar"
+            }
+          }
+        },
+        {
+          "position": {
+            "height": 4,
+            "width": 6,
+            "x": 0,
+            "y": 7
+          },
+          "widget": {
+            "name": "line_avg_activation",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "avg_activation_30d",
+                  "disaggregated": false,
+                  "fields": [
+                    {
+                      "expression": "`metric_date`",
+                      "name": "metric_date"
+                    },
+                    {
+                      "expression": "`avg_activation_minutes`",
+                      "name": "avg_activation_minutes"
+                    }
+                  ]
+                }
+              }
+            ],
+            "spec": {
+              "encodings": {
+                "x": {
+                  "axis": {
+                    "title": "Date"
+                  },
+                  "displayName": "Date",
+                  "fieldName": "metric_date",
+                  "scale": {
+                    "type": "temporal"
+                  }
+                },
+                "y": {
+                  "axis": {
+                    "title": "Avg Activation (min)"
+                  },
+                  "displayName": "Avg Activation Time (min)",
+                  "fieldName": "avg_activation_minutes",
+                  "scale": {
+                    "type": "quantitative"
+                  }
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Avg Activation Time (min) — 30-Day Trend"
+              },
+              "mark": {
+                "colors": [
+                  "#077A9D"
+                ]
+              },
+              "version": 3,
+              "widgetType": "line"
+            }
+          }
+        },
+        {
+          "position": {
+            "height": 5,
+            "width": 6,
+            "x": 0,
+            "y": 11
+          },
+          "widget": {
+            "name": "table_breaches_today",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "todays_breaches",
+                  "disaggregated": true,
+                  "fields": [
+                    {
+                      "expression": "`order_id`",
+                      "name": "order_id"
+                    },
+                    {
+                      "expression": "`customer_id`",
+                      "name": "customer_id"
+                    },
+                    {
+                      "expression": "`order_timestamp`",
+                      "name": "order_timestamp"
+                    },
+                    {
+                      "expression": "`sla_deadline_ts`",
+                      "name": "sla_deadline_ts"
+                    },
+                    {
+                      "expression": "`activation_ts`",
+                      "name": "activation_ts"
+                    },
+                    {
+                      "expression": "`sla_status`",
+                      "name": "sla_status"
+                    }
+                  ]
+                }
+              }
+            ],
+            "spec": {
+              "encodings": {
+                "columns": [
+                  {
+                    "displayName": "Order ID",
+                    "fieldName": "order_id",
+                    "type": "string"
+                  },
+                  {
+                    "displayName": "Customer ID",
+                    "fieldName": "customer_id",
+                    "type": "string"
+                  },
+                  {
+                    "displayName": "Order Time",
+                    "fieldName": "order_timestamp",
+                    "type": "datetime"
+                  },
+                  {
+                    "displayName": "SLA Deadline",
+                    "fieldName": "sla_deadline_ts",
+                    "type": "datetime"
+                  },
+                  {
+                    "displayName": "Activation Time",
+                    "fieldName": "activation_ts",
+                    "type": "datetime"
+                  },
+                  {
+                    "displayName": "SLA Status",
+                    "fieldName": "sla_status",
+                    "type": "string"
+                  }
+                ]
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Today's SLA Breaches"
+              },
+              "version": 3,
+              "widgetType": "table"
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

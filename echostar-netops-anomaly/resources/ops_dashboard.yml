@@ -1,0 +1,12 @@
+resources:
+  dashboards:
+    netops_ops_dashboard:
+      display_name: "Network Operations — Anomaly Detection & Demand Forecasting"
+      warehouse_id: ${var.warehouse_id}
+      file_path: ../src/dashboards/netops_ops_dashboard.lvdash.json
+      embed_credentials: false
+      permissions:
+        - level: CAN_VIEW
+          group_name: "data-analysts"
+        - level: CAN_EDIT
+          group_name: "network-ops-team"

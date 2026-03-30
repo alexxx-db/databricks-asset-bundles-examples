@@ -1,0 +1,14 @@
+resources:
+  registered_models:
+    forecast_model:
+      name: ${var.forecast_model_name}
+      catalog_name: ${var.catalog}
+      schema_name: ${var.schema}
+      comment: |
+        Prophet-based demand forecaster for EchoStar NetOps capacity planning.
+        Produces 24h-ahead per-segment demand forecasts. Champion alias is
+        used by the scoring job.
+      grants:
+        - privileges:
+            - "EXECUTE"
+          principal: "network-ops-team"

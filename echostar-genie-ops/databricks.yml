@@ -1,0 +1,78 @@
+# databricks.yml — EchoStar Genie Operations Bundle
+#
+# Manages the full Genie Space lifecycle for EchoStar:
+#   1. deploy_genie_space    — create or update a space from serialized JSON config
+#   2. sync_genie_space      — read live SME edits back from the workspace to GitLab
+#   3. set_genie_permissions — grant ACLs via the permissions REST API
+#
+# WHY jobs instead of native resources:
+#   Genie Spaces are NOT a native DAB resource type (as of CLI 0.263+). The only
+#   supported pattern is a notebook job task calling the Genie Management API.
+#
+# DABs known limitations patched here:
+#   - presets.name_prefix NOT applied to Apps; workaround: embed ${bundle.target} in name
+#   - tags on App resources silently dropped; tag Jobs/Pipelines instead
+#   - Genie API slug is `genie` (not `genie-spaces`)
+#   - UV_PYTHON_DOWNLOADS=never for air-gapped runners
+
+bundle:
+  name: echostar-genie-ops
+
+include:
+  - resources/*.yml
+
+variables:
+  warehouse_id:
+    description: SQL warehouse ID for Genie Space deployment
+    default: ""
+
+  space_title:
+    default: "FinOps Explorer"
+
+  space_id:
+    description: >
+      Set via: databricks bundle deploy --var space_id=<id>
+      Populated automatically after first deploy_genie_space run.
+    default: ""
+
+  uc_catalog:
+    default: "echostar_catalog"
+  uc_schema:
+    default: "finops"
+
+  # Sync job git config
+  git_repo:
+    description: GitLab group/project path (e.g. echostar-data/databricks)
+    default: ""
+  git_branch:
+    default: "main"
+  git_base_url:
+    default: "https://gitlab.echostar.com"
+  git_secret_scope:
+    default: "git"
+  git_secret_key:
+    default: "gitlab_pat"
+
+  # Permissions config
+  read_groups:
+    default: "data-consumers"
+  manage_groups:
+    default: "data-platform"
+
+targets:
+  dev:
+    default: true
+    mode: development
+    workspace:
+      host: https://echostar.cloud.databricks.com
+    variables:
+      space_title: "FinOps Explorer (dev)"
+      uc_catalog: "echostar_catalog_dev"
+
+  prod:
+    workspace:
+      host: https://echostar.cloud.databricks.com
+    run_as:
+      service_principal_name: genie-deploy-svc
+    variables:
+      space_title: "FinOps Explorer"

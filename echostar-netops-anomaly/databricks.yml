@@ -1,0 +1,114 @@
+# databricks.yml — EchoStar Network Operations Anomaly Detection & Demand Forecasting
+#
+# Full ML lifecycle for network operations intelligence:
+#   Streaming ingest → Feature engineering → Model training (weekly)
+#   → Anomaly scoring (15-min) → Demand forecasting (hourly)
+#   → Alerting → Ops dashboard → Lakehouse Monitoring (drift)
+#
+# Maps to Databricks Communications outcome map:
+#   Network Operations Monitoring, QoS Speed/Reset Analysis,
+#   Capacity and Predictive Usage, Equipment Fault Detection
+#
+# DABs constraints carried in this bundle:
+#   - presets.name_prefix NOT applied to Apps resources (GitHub #3131)
+#   - tags on Apps resources silently dropped
+#   - No native DABs resource for Lakehouse Monitors — use SDK in post_deploy_job
+#   - registered_model + experiment resources declared in YAML, not via SDK
+#   - @champion alias pattern (not deprecated stage names)
+
+bundle:
+  name: echostar-netops-anomaly
+  uuid: c8f2a1d4-7b39-4e6a-9c15-8d3e2f1a4b70
+
+python:
+  venv_path: .venv
+  resources:
+    - "resources:load_resources"
+
+include:
+  - resources/*.yml
+  - resources/**/*.yml
+
+sync:
+  exclude:
+    - "tests/"
+    - "*.pyc"
+    - "__pycache__/"
+    - "*.egg-info/"
+
+variables:
+  catalog:
+    description: Unity Catalog catalog name
+    default: "echostar"
+  schema:
+    description: UC schema for network operations tables
+    default: "network_ops"
+  warehouse_id:
+    description: SQL warehouse ID for alerts and dashboard (required)
+  kafka_bootstrap_servers:
+    description: Kafka bootstrap servers
+    default: "localhost:9092"
+  kafka_telemetry_topic:
+    description: Source Kafka topic for network telemetry
+    default: "echostar.netops.telemetry"
+  kafka_consumer_group:
+    description: Kafka consumer group ID
+    default: "echostar-netops-anomaly-dab"
+  anomaly_model_name:
+    description: UC registered model name for anomaly detector
+    default: "echostar_netops_anomaly_detector"
+  forecast_model_name:
+    description: UC registered model name for demand forecaster
+    default: "echostar_netops_demand_forecaster"
+  experiment_name:
+    description: MLflow experiment path
+    default: "/echostar/netops/anomaly_forecasting_experiment"
+  anomaly_score_threshold:
+    description: Alert fires above this anomaly score
+    default: "0.72"
+  capacity_headroom_pct:
+    description: Alert fires when forecast exceeds (1 - headroom/100) * capacity
+    default: "15.0"
+  scoring_interval_minutes:
+    description: Anomaly scoring cron granularity (minutes)
+    default: "15"
+  retraining_cron:
+    description: Weekly retraining cron expression
+    default: "0 2 * * 1"
+  notification_email:
+    description: Alert and failure notification recipient
+    default: "netops-alerts@echostar.com"
+  telemetry_s3_fallback_path:
+    description: Auto-Loader fallback when Kafka unavailable
+    default: "s3://echostar-data-dev/netops/telemetry/"
+  monitor_slicing_exprs:
+    description: Lakehouse Monitoring slice columns (comma-separated)
+    default: "network_segment,tower_id"
+  service_principal_id:
+    description: Service principal name for prod run_as (required in prod)
+    default: ""
+
+targets:
+  dev:
+    mode: development
+    default: true
+    workspace:
+      host: https://echostar.cloud.databricks.com
+    variables:
+      schema: ${workspace.current_user.short_name}
+      kafka_bootstrap_servers: "kafka-dev.echostar.internal:9092"
+      anomaly_score_threshold: "0.60"
+
+  prod:
+    mode: production
+    workspace:
+      host: https://echostar.cloud.databricks.com
+      root_path: /Workspace/Users/netops-svc@echostar.com/.bundle/${bundle.name}/${bundle.target}
+    run_as:
+      service_principal_name: netops-svc
+    variables:
+      kafka_bootstrap_servers: "kafka-prod.echostar.internal:9092"
+      telemetry_s3_fallback_path: "s3://echostar-data-prod/netops/telemetry/"
+    permissions:
+      - group_name: data-platform
+        level: CAN_MANAGE

@@ -1,0 +1,37 @@
+[project]
+name = "echostar-netops-anomaly"
+version = "0.1.0"
+description = "EchoStar Network Operations Anomaly Detection & Demand Forecasting DAB"
+requires-python = ">=3.11"
+dependencies = [
+    "databricks-sdk>=0.20",
+    "databricks-bundles",
+    "pyspark>=3.5",
+    "delta-spark",
+    "mlflow>=2.14",
+    "scikit-learn>=1.4",
+    "prophet>=1.1",
+    "statsmodels>=0.14",
+    "numpy>=1.26",
+    "pandas>=2.2",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=7.0",
+    "pytest-mock",
+    "ruff",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.ruff]
+line-length = 120
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "W"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

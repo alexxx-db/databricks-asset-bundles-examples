@@ -1,0 +1,41 @@
+resources:
+  alerts:
+    netops_anomaly_score_alert:
+      display_name: "NetOps Anomaly Score Breach Alert"
+      custom_summary: "Fired when network anomaly score exceeds threshold in last 15-minute window"
+      warehouse_id: ${var.warehouse_id}
+
+      # NOTE: ${var.anomaly_score_threshold} is rendered as a string by DABs.
+      # The SQL WHERE clause is the real gate; the threshold.value below is
+      # a fallback for the alert evaluation engine. Verify that double_value
+      # accepts the rendered variable or hardcode to 0.72 if needed.
+      query_text: |
+        SELECT
+          MAX(anomaly_score)       AS max_score,
+          COUNT(*)                 AS anomalous_element_count,
+          MAX(scored_at)           AS latest_scored_at
+        FROM ${var.catalog}.${var.schema}.anomaly_scores_inference
+        WHERE scored_at >= current_timestamp() - INTERVAL 15 MINUTES
+          AND anomaly_score > ${var.anomaly_score_threshold}
+
+      evaluation:
+        comparison_operator: "GREATER_THAN"
+        source:
+          aggregation: "MAX"
+          name: "max_score"
+          display: "max_score"
+        threshold:
+          value:
+            double_value: 0.72
+        notification:
+          notify_on_ok: true
+          retrigger_seconds: 900
+
+      schedule:
+        pause_status: "UNPAUSED"
+        quartz_cron_schedule: "0 */15 * * * ?"
+        timezone_id: "UTC"
+
+      permissions:
+        - level: CAN_MANAGE
+          user_name: ${var.notification_email}

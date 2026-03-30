@@ -1,0 +1,11 @@
+resources:
+  schemas:
+    service_delivery_schema:
+      catalog_name: ${var.catalog}
+      name: ${var.schema}
+      comment: "EchoStar service-delivery order-to-activation tables"
+      grants:
+        - principal: "data-analysts"
+          privileges:
+            - "USE_SCHEMA"
+            - "SELECT"

@@ -1,0 +1,16 @@
+resources:
+  schemas:
+    network_ops_schema:
+      catalog_name: ${var.catalog}
+      name: ${var.schema}
+      comment: "EchoStar network operations anomaly detection and demand forecasting tables"
+      grants:
+        - principal: "network-ops-team"
+          privileges:
+            - "USE_SCHEMA"
+            - "SELECT"
+            - "MODIFY"
+        - principal: "data-analysts"
+          privileges:
+            - "USE_SCHEMA"
+            - "SELECT"

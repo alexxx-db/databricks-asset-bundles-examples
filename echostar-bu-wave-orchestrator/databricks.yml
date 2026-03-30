@@ -1,0 +1,77 @@
+# databricks.yml — EchoStar BU Wave Orchestrator
+#
+# PyDABs-based bundle that generates Genie deploy/sync/permissions job triplets
+# for all 19 business units from a single YAML registry (bu_registry.yml).
+#
+# The BU registry is the single source of truth for per-BU config. Adding a new
+# BU requires only appending an entry to bu_registry.yml — no Python changes.
+#
+# Wave filtering: deploy subsets of BUs via --var wave=1 (or 2, 3, all).
+# Data availability gate: BUs with has_data=false are skipped in dev target.
+#
+# PyDABs note: the `python:` block requires a virtual environment.
+# Install deps: cd echostar-bu-wave-orchestrator && python -m venv .venv && \
+#   .venv/bin/pip install databricks-bundles pyyaml
+
+bundle:
+  name: echostar-bu-wave-orchestrator
+
+python:
+  venv_path: .venv
+  resources:
+    - "resources:load_resources"
+  mutators:
+    - "mutators:apply_governance_gate"
+    - "mutators:apply_notification_policy"
+
+include:
+  - resources/*.yml
+
+variables:
+  uc_catalog:
+    description: UC catalog for all BU outputs
+    default: "echostar_catalog"
+  uc_schema:
+    description: Default UC schema (overridden per-BU from registry)
+    default: ""
+  wave:
+    description: >
+      Wave number to deploy (1=BUs 1-5, 2=BUs 6-11, 3=BUs 12-19, all=all).
+      Used to filter the BU registry at deploy time.
+    default: "all"
+  warehouse_id:
+    description: SQL warehouse ID for Genie Space deployment
+    default: ""
+  git_repo:
+    description: GitLab group/project path (e.g. echostar-data/databricks)
+    default: ""
+  git_branch:
+    default: "main"
+  git_base_url:
+    default: "https://gitlab.echostar.com"
+  git_secret_scope:
+    default: "git"
+  git_secret_key:
+    default: "gitlab_pat"
+
+targets:
+  dev:
+    mode: development
+    default: true
+    workspace:
+      host: https://echostar.cloud.databricks.com
+    variables:
+      uc_catalog: "echostar_catalog_dev"
+
+  prod:
+    mode: production
+    workspace:
+      host: https://echostar.cloud.databricks.com
+      root_path: /Workspace/Users/genie-deploy-svc@echostar.com/.bundle/${bundle.name}/${bundle.target}
+    run_as:
+      service_principal_name: genie-deploy-svc
+    variables:
+      uc_catalog: "echostar_catalog"
+    permissions:
+      - group_name: data-platform
+        level: CAN_MANAGE

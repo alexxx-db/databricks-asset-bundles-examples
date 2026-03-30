@@ -1,0 +1,13 @@
+resources:
+  experiments:
+    netops_experiment:
+      name: ${var.experiment_name}
+      description: >
+        MLflow Experiment for EchoStar NetOps anomaly detection and demand
+        forecasting. Tracks IsolationForest and Prophet training runs,
+        hyperparameters, and validation metrics.
+      permissions:
+        - level: CAN_READ
+          group_name: "data-analysts"
+        - level: CAN_MANAGE
+          group_name: "network-ops-team"

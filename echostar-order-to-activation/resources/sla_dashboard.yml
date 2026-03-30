@@ -1,0 +1,7 @@
+resources:
+  dashboards:
+    order_activation_sla_dashboard:
+      display_name: "Order-to-Activation SLA Dashboard"
+      warehouse_id: ${var.warehouse_id}
+      file_path: ../src/dashboards/order_activation_sla.lvdash.json
+      embed_credentials: false

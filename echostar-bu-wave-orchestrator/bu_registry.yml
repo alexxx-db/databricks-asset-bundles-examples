@@ -1,0 +1,52 @@
+# EchoStar Business Unit registry for Genie Space wave deployment.
+# Add a new BU by appending an entry here — no Python changes required.
+#
+# Fields:
+#   id:           Short identifier, used in job/resource names. Lowercase, hyphens only.
+#   name:         Display name, used in Genie Space title and job descriptions.
+#   wave:         Deployment wave (1, 2, or 3). Controls --var wave= filtering.
+#   space_name:   Filename stem under genie_spaces/ (without .json extension).
+#   uc_schema:    UC schema where this BU's tables live.
+#   steward_group: Databricks group to grant CAN_EDIT on the deployed space.
+#   has_data:     true if BU data is available in dev; false = skip in dev, deploy in prod only.
+#   governance_score: Assessment score (1-5). Score < 3 triggers additional quality gates.
+
+business_units:
+  - id: dish-media
+    name: DISH Media
+    wave: 1
+    space_name: dish_media_ad_ops
+    uc_schema: dish_media
+    steward_group: dish-media-data-stewards
+    has_data: true
+    governance_score: 4
+
+  - id: ihs
+    name: IHS (DISH Home Services)
+    wave: 1
+    space_name: ihs_capacity
+    uc_schema: ihs
+    steward_group: ihs-data-stewards
+    has_data: true
+    governance_score: 3
+
+  - id: finops
+    name: FinOps
+    wave: 1
+    space_name: finops_billing
+    uc_schema: finops
+    steward_group: finops-data-stewards
+    has_data: true
+    governance_score: 4
+
+  - id: boost-mobile
+    name: Boost Mobile
+    wave: 2
+    space_name: boost_mobile_subscribers
+    uc_schema: boost_mobile
+    steward_group: boost-data-stewards
+    has_data: false
+    governance_score: 2
+
+  # Add remaining BUs 5-19 following this pattern.
+  # BUs with has_data: false will be skipped in dev target automatically.

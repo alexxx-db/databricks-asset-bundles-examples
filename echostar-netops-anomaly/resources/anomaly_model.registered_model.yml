@@ -1,0 +1,14 @@
+resources:
+  registered_models:
+    anomaly_model:
+      name: ${var.anomaly_model_name}
+      catalog_name: ${var.catalog}
+      schema_name: ${var.schema}
+      comment: |
+        IsolationForest-based network anomaly detector for EchoStar NetOps.
+        Trained on rolling 90-day gold feature table. Champion alias points
+        to the production-validated version.
+      grants:
+        - privileges:
+            - "EXECUTE"
+          principal: "network-ops-team"

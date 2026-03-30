@@ -1,0 +1,69 @@
+resources:
+  jobs:
+    register_genie_uc_tool:
+      name: "echostar-genie-register-uc-tool-${bundle.target}"
+      description: >
+        One-time setup job. Registers the Genie space as a Unity Catalog
+        Python function callable via AI_QUERY() and UC-tool-enabled agents.
+        Re-run after space_id changes (e.g. after space recreation).
+      tags:
+        team: platform
+        workstream: agentic-ai
+        bu: dish-media
+
+      tasks:
+        - task_key: register
+          notebook_task:
+            notebook_path: ./src/genie_uc_function_tool.py
+            base_parameters:
+              space_id: "{{job.parameters.space_id}}"
+              uc_catalog: "{{job.parameters.uc_catalog}}"
+              uc_schema: "{{job.parameters.uc_schema}}"
+              function_name: "{{job.parameters.function_name}}"
+              secret_scope: "{{job.parameters.secret_scope}}"
+              secret_key: "{{job.parameters.secret_key}}"
+
+      parameters:
+        - name: space_id
+          default: ${var.space_id}
+        - name: uc_catalog
+          default: ${var.uc_catalog}
+        - name: uc_schema
+          default: "genie_tools"
+        - name: function_name
+          default: "ask_genie"
+        - name: secret_scope
+          default: ${var.secret_scope}
+        - name: secret_key
+          default: ${var.secret_key}
+
+    stateful_genie_agent:
+      name: "echostar-genie-stateful-agent-${bundle.target}"
+      description: >
+        Multi-user stateful Genie conversation manager for DISH Media O9
+        ad proposal workflow. Each account manager gets an independent
+        Genie conversation context backed by a Delta state table.
+      tags:
+        team: platform
+        workstream: agentic-ai
+        bu: dish-media
+
+      tasks:
+        - task_key: run_agent
+          notebook_task:
+            notebook_path: ./src/genie_stateful_agent.py
+            base_parameters:
+              space_id: "{{job.parameters.space_id}}"
+              uc_catalog: "{{job.parameters.uc_catalog}}"
+              uc_schema: "{{job.parameters.uc_schema}}"
+              state_table: "{{job.parameters.state_table}}"
+
+      parameters:
+        - name: space_id
+          default: ${var.space_id}
+        - name: uc_catalog
+          default: ${var.uc_catalog}
+        - name: uc_schema
+          default: ${var.uc_schema}
+        - name: state_table
+          default: "genie_conversation_state"

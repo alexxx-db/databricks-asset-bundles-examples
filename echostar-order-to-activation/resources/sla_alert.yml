@@ -1,0 +1,40 @@
+resources:
+  alerts:
+    order_sla_breach_alert:
+      display_name: "Order-to-Activation SLA Breach Alert"
+      custom_summary: >
+        Fires when any order breaches the provisioning SLA window.
+        Checks the gold_sla_metrics table for today's breaches.
+
+      query_text: |
+        SELECT
+          COALESCE(SUM(sla_breached_count), 0) AS order_count
+        FROM
+          ${var.catalog}.${var.schema}.gold_sla_metrics
+        WHERE
+          metric_date = current_date()
+          AND sla_breached = true
+
+      warehouse_id: ${var.warehouse_id}
+
+      evaluation:
+        comparison_operator: "GREATER_THAN"
+        source:
+          aggregation: "SUM"
+          display: "order_count"
+          name: "order_count"
+        threshold:
+          value:
+            double_value: 0
+        notification:
+          notify_on_ok: true
+          retrigger_seconds: 3600
+
+      schedule:
+        pause_status: "UNPAUSED"
+        quartz_cron_schedule: "0 0 6 * * ?"
+        timezone_id: "UTC"
+
+      permissions:
+        - level: CAN_MANAGE
+          user_name: ${var.notification_email}

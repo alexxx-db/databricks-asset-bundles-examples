@@ -1,0 +1,45 @@
+resources:
+  alerts:
+    netops_capacity_headroom_alert:
+      display_name: "NetOps Demand-vs-Capacity Headroom Alert"
+      custom_summary: "Fired when forecast demand exceeds capacity headroom threshold"
+      warehouse_id: ${var.warehouse_id}
+
+      query_text: |
+        SELECT
+          network_segment,
+          forecast_horizon_ts,
+          forecasted_demand_mbps,
+          capacity_mbps,
+          ROUND(100.0 * (forecasted_demand_mbps / NULLIF(capacity_mbps, 0)), 2)
+            AS utilization_pct,
+          ROUND(100.0 * (1 - forecasted_demand_mbps / NULLIF(capacity_mbps, 0)), 2)
+            AS headroom_pct
+        FROM ${var.catalog}.${var.schema}.demand_forecast
+        WHERE forecast_horizon_ts BETWEEN current_timestamp()
+                                      AND current_timestamp() + INTERVAL 24 HOURS
+          AND (100.0 * (1 - forecasted_demand_mbps / NULLIF(capacity_mbps, 0))) < ${var.capacity_headroom_pct}
+        ORDER BY headroom_pct ASC
+        LIMIT 1
+
+      evaluation:
+        comparison_operator: "GREATER_THAN"
+        source:
+          aggregation: "COUNT"
+          name: "network_segment"
+          display: "segments_below_headroom"
+        threshold:
+          value:
+            double_value: 0.0
+        notification:
+          notify_on_ok: true
+          retrigger_seconds: 3600
+
+      schedule:
+        pause_status: "UNPAUSED"
+        quartz_cron_schedule: "0 5 * * * ?"
+        timezone_id: "UTC"
+
+      permissions:
+        - level: CAN_MANAGE
+          user_name: ${var.notification_email}
